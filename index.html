@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f4f6f5">
+<title>여행만들기</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#f4f6f5;--card:#fff;--ink:#17231f;--sub:#5b6b65;--line:#d9e0dd;--main:#0b6b57;--main-soft:#e0efeb;--bad:#b3261e}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR",system-ui,sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:8px 16px;background:var(--main-soft);color:var(--main);font-weight:600}
+button.primary{background:var(--main);color:#fff}
+button.danger{background:none;color:var(--bad)}
+button.plain{background:none;padding:8px 10px}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid #58a897;outline-offset:2px}
+main{max-width:640px;margin:0 auto;padding:16px 16px 110px}
+h1{font-size:24px;margin:8px 0 2px;line-height:1.3;overflow-wrap:anywhere}
+h2{font-size:17px;margin:26px 0 10px}
+p{margin:0}
+.sub{color:var(--sub);font-size:14px}
+.bar{display:flex;justify-content:space-between;align-items:center;margin:0 -10px}
+.card{display:block;width:100%;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:10px;font-weight:400;overflow-wrap:anywhere}
+.card strong{display:block;font-size:17px}
+.store button{display:block;margin-top:10px;background:var(--main);color:#fff}
+.wait{position:absolute;left:4px;bottom:4px;padding:0 6px;border-radius:6px;background:rgba(0,0,0,.72);color:#fff;font-size:12px;pointer-events:none}
+.store{background:var(--main-soft);border-radius:12px;padding:12px 14px;margin-top:16px;font-size:14px}
+.row{display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:start}
+.row time{padding-top:26px;font-weight:600;font-variant-numeric:tabular-nums}
+.kind{color:var(--main);font-size:13px;font-weight:600}
+.info{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:14px 0 0}
+.info dt{color:var(--sub)}
+.info dd{margin:0;overflow-wrap:anywhere}
+.info .total{font-weight:700}
+.add:has(button[hidden]){display:none}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px;font-weight:400}
+.check input{width:22px;height:22px;margin:0;accent-color:var(--main)}
+.secret{position:relative;display:block;margin-top:5px}
+.secret input{margin-top:0;padding-right:84px}
+.secret button{position:absolute;right:3px;top:3px;min-height:0;height:calc(100% - 6px);padding:0 14px;background:none;font-size:15px}
+.login{max-width:420px;margin:8vh auto 0;background:var(--card);border:1px solid var(--line);border-radius:18px}
+.login h1{margin:4px 0 8px}
+.userRow{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:48px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.tools a,.tools button{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:10px;background:var(--main-soft);color:var(--main);font-size:15px;font-weight:600;text-decoration:none}
+.spot{margin-top:8px;font-size:14px;color:var(--sub);overflow-wrap:anywhere}
+.mapLink{display:inline-flex;align-items:center;min-height:44px;color:var(--main);font-weight:600;overflow-wrap:anywhere}
+.cost{margin-top:4px;font-weight:600}
+.memo{white-space:pre-wrap;margin-top:4px}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.thumb{position:relative;width:76px;height:76px}
+.thumb>button:first-child{width:76px;height:76px;padding:0;overflow:hidden;background:var(--line);color:var(--sub);font-size:12px}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb .remove{position:absolute;top:-8px;right:-8px;width:32px;height:32px;min-height:0;padding:0;border-radius:50%;background:var(--ink);color:#fff}
+.add{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+.add button{display:block;width:100%;max-width:608px;margin:0 auto;min-height:50px}
+.empty{text-align:center;color:var(--sub);padding:48px 12px}
+dialog{border:0;padding:0;color:var(--ink);background:var(--card)}
+dialog::backdrop{background:rgba(10,20,17,.55)}
+dialog.sheet{width:100%;max-width:640px;max-height:94dvh;margin:auto auto 0;border-radius:18px 18px 0 0;overflow:auto}
+dialog.ask{width:calc(100% - 48px);max-width:360px;border-radius:16px;padding:20px}
+dialog.photo{width:100vw;height:100dvh;max-width:none;max-height:none;background:#000}
+dialog.photo img{width:100%;height:100%;object-fit:contain}
+dialog.photo p{position:fixed;left:0;right:0;bottom:24px;text-align:center;color:#fff}
+dialog.photo button{position:fixed;top:12px;right:12px;background:rgba(0,0,0,.7);color:#fff}
+form{padding:18px 16px 24px}
+form h2{margin:0 0 6px;font-size:19px}
+label,.label{display:block;font-size:14px;font-weight:600;margin-top:14px}
+input,textarea{display:block;width:100%;min-width:0;margin-top:5px;padding:10px 12px;border:1px solid #9eaaa5;border-radius:10px;background:#fff;font-weight:400;font-size:16px}
+textarea{min-height:88px;resize:vertical}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.kinds{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
+.kinds button{padding:8px 2px;font-size:15px;background:#fff;color:var(--ink);border:1px solid #9eaaa5}
+.kinds button[aria-pressed=true]{background:var(--main);color:#fff;border-color:var(--main)}
+.actions{display:flex;gap:10px;margin-top:20px}
+.actions button{flex:1}
+.error{color:var(--bad);margin-top:12px;font-size:14px}
+</style>
+</head>
+<body>
+<main id="main" aria-live="polite"></main>
+<div class="add"><button class="primary" id="addButton" hidden></button></div>
+
+<dialog class="sheet" id="tripDialog"><form id="tripForm" novalidate>
+  <h2 id="tripHeading"></h2>
+  <label>여행 이름<input name="title" maxlength="80" placeholder="예: 제주 가족여행"></label>
+  <div class="two">
+    <label>시작일<input name="startDate" type="date"></label>
+    <label>종료일<input name="endDate" type="date"></label>
+  </div>
+  <label>누구와 가나요<input name="companions" maxlength="200" placeholder="예: 가족, 친구"></label>
+  <label>교통수단<input name="transport" maxlength="100" placeholder="예: 자가용, KTX"></label>
+  <p class="store" id="tripTotal"></p>
+  <p class="error" role="alert"></p>
+  <div class="actions"><button type="button" class="cancel">취소</button><button class="primary">저장</button></div>
+  <button type="button" class="danger" id="deleteTrip">이 여행 삭제</button>
+</form></dialog>
+
+<dialog class="sheet" id="recordDialog"><form id="recordForm" novalidate>
+  <h2 id="recordHeading"></h2>
+  <div class="kinds" id="kinds" role="group" aria-label="기록 종류"></div>
+  <div class="two">
+    <label>날짜<input name="date" type="date"></label>
+    <label>시간<input name="time" type="time"></label>
+  </div>
+  <label><span id="titleLabel"></span><input name="title" maxlength="100"></label>
+  <div class="two" id="routeFields">
+    <label>출발지<input name="fromPlace" maxlength="100"></label>
+    <label>도착지<input name="toPlace" maxlength="100"></label>
+  </div>
+  <div id="placeField">
+    <label>장소<input name="place" maxlength="100"></label>
+    <div class="tools">
+      <a id="findPlace" href="https://map.naver.com/" target="_blank" rel="noopener">네이버 지도에서 찾기</a>
+      <button type="button" id="locate">현재위치</button>
+    </div>
+    <div id="spotBox" hidden>
+      <p class="spot" id="spotText"></p>
+      <div class="tools">
+        <a id="spotLink" target="_blank" rel="noopener">지도에서 확인</a>
+        <button type="button" id="clearSpot">위치 지우기</button>
+      </div>
+    </div>
+  </div>
+  <label>비용 (원)<input name="cost" inputmode="numeric" maxlength="20" placeholder="예: 12,000"></label>
+  <label>메모<textarea name="memo" maxlength="3000"></textarea></label>
+  <div class="label">사진</div>
+  <div class="thumbs" id="formPhotos"></div>
+  <input type="file" id="photoInput" accept="image/*" multiple hidden>
+  <button type="button" id="pickPhotos" style="margin-top:10px">사진 추가</button>
+  <p class="sub" style="margin-top:6px">사진은 폰에 먼저 보관하고, 와이파이에 연결되면 구글 드라이브에 저장합니다.</p>
+  <p class="error" role="alert"></p>
+  <div class="actions"><button type="button" class="cancel">취소</button><button class="primary">저장</button></div>
+  <button type="button" class="danger" id="deleteRecord">이 기록 삭제</button>
+</form></dialog>
+
+<dialog class="sheet" id="accountDialog"><div id="accountBody" style="padding:18px 16px 24px"></div></dialog>
+
+<dialog class="ask" id="askDialog"><p id="askText"></p>
+  <div class="actions"><button type="button" id="askNo">취소</button><button type="button" class="primary" id="askYes"></button></div>
+</dialog>
+<dialog class="photo" id="photoDialog"><img id="photoFull" alt="선택한 사진"><p id="photoNote" role="status"></p><button type="button" id="photoClose">닫기</button></dialog>
+
+<script>
+(function () {
+  'use strict';
+  // Apps Script 배포 주소(/exec로 끝나는 주소)를 넣습니다.
+  var API_URL = 'https://script.google.com/macros/s/AKfycbyK4bIILUcP86GxC-E4JRrxjy3XzOoKeeZ2Hpi_Xklq1Kub5B55S8vtw7wtbKyu7kdXQQ/exec';
+  var KINDS = ['교통편', '식사', '관광지', '사진'];
+  var TITLE_LABEL = { '교통편': '교통편 이름', '식사': '식당 또는 메뉴', '관광지': '관광지 이름', '사진': '사진 제목' };
+  var $ = function (id) { return document.getElementById(id); };
+  var trips = [], records = [], photos = [];
+  var trip = null;          // 지금 보고 있는 여행
+  var editing = null;       // 편집 중인 기록 { id, isNew, kind, photos, added, removed, dirty }
+  var editingTrip = null;
+  var session = null;       // 로그인 { token, name, isAdmin, mustChange }
+  var busy = false;
+  var viewToken = 0;
+  var urls = [];
+
+  /* ---------- 서버 호출 ---------- */
+  function call(name) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    // 글자(text/plain)로 보내야 Apps Script가 다른 주소에서 온 요청을 받아 줍니다.
+    return fetch(API_URL, { method: 'POST', body: JSON.stringify({ name: name, args: args }) }).then(function (response) {
+      return response.json();
+    }).catch(function () {
+      throw new Error('서버에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.');
+    }).then(function (answer) {
+      if (answer.error) throw new Error(answer.error);
+      return answer.value;
+    });
+  }
+  /** 로그인 표시를 붙여 서버에 요청합니다. 로그인이 풀렸으면 로그인 화면으로 갑니다. */
+  async function server(name) {
+    var used = session && session.token;
+    var answer = await call('api', used, name, Array.prototype.slice.call(arguments, 1));
+    if (answer.loginRequired) {
+      if (session && session.token === used) {
+        saveSession(null);
+        showLogin('로그인이 풀렸습니다. 다시 로그인해 주세요.');
+      }
+      throw new Error('다시 로그인해 주세요.');
+    }
+    return answer.value;
+  }
+  function message(error) {
+    if (error && error.name === 'QuotaExceededError') return '폰의 저장 공간이 부족해 사진을 보관하지 못했습니다.';
+    return (error && error.message) || '연결을 확인한 뒤 다시 시도해 주세요.';
+  }
+
+  /* ---------- 폰 안의 사진 보관함 (IndexedDB) ---------- */
+  var dbPromise = null;
+  function openDb() {
+    if (!dbPromise) {
+      dbPromise = new Promise(function (resolve, reject) {
+        var request = indexedDB.open('travel-maker-photos', 1);
+        request.onupgradeneeded = function () {
+          var store = request.result.createObjectStore('photos', { keyPath: 'id' });
+          store.createIndex('tripId', 'tripId');
+          store.createIndex('recordId', 'recordId');
+        };
+        request.onsuccess = function () { resolve(request.result); };
+        request.onerror = function () { reject(request.error); };
+      });
+      dbPromise.catch(function () { dbPromise = null; });
+    }
+    return dbPromise;
+  }
+  function photoStore(mode, work) {
+    return openDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction('photos', mode);
+        var request = work(tx.objectStore('photos'));
+        tx.oncomplete = function () { resolve(request && request.result); };
+        tx.onerror = tx.onabort = function () { reject(tx.error); };
+      });
+    });
+  }
+  function putPhotos(list) {
+    return photoStore('readwrite', function (store) { list.forEach(function (p) { store.put(p); }); });
+  }
+  function removePhotos(ids) {
+    return photoStore('readwrite', function (store) { ids.forEach(function (id) { store.delete(id); }); });
+  }
+  function tripPhotos(tripId) {
+    return photoStore('readonly', function (store) { return store.index('tripId').getAll(tripId); });
+  }
+
+  function getPhoto(id) {
+    return photoStore('readonly', function (store) { return store.get(id); });
+  }
+  /** 아직 서버에 올리지 않은 사진의 번호와 용량만 모읍니다. */
+  function waitingPhotos() {
+    var list = [];
+    return photoStore('readonly', function (store) {
+      store.openCursor().onsuccess = function (event) {
+        var cursor = event.target.result;
+        if (!cursor) return;
+        if (!cursor.value.uploaded) list.push({ id: cursor.value.id, size: cursor.value.size });
+        cursor.continue();
+      };
+    }).then(function () { return list; });
+  }
+
+  /** 원본은 그대로 복사해 두고, 목록에 보일 작은 그림을 따로 만듭니다. */
+  async function makePhoto(file) {
+    var original = new Blob([await file.arrayBuffer()], { type: file.type });
+    var thumb = null;
+    try {
+      var bitmap = await createImageBitmap(original);
+      var scale = Math.min(1, 320 / Math.min(bitmap.width, bitmap.height));
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+      thumb = await new Promise(function (resolve) { canvas.toBlob(resolve, 'image/jpeg', 0.8); });
+    } catch (e) { /* 미리보기를 만들 수 없는 형식이어도 원본은 보관합니다. */ }
+    return {
+      id: crypto.randomUUID(), tripId: trip.id, recordId: editing.id, name: file.name,
+      size: original.size, addedAt: new Date().toISOString(), uploaded: false, original: original, thumb: thumb
+    };
+  }
+
+  /* ---------- 화면 도우미 ---------- */
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    if (tag === 'button') node.type = 'button';
+    return node;
+  }
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function now() { var d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function dateText(value) {
+    var p = value.split('-').map(Number);
+    return p[1] + '월 ' + p[2] + '일 (' + '일월화수목금토'[new Date(p[0], p[1] - 1, p[2]).getDay()] + ')';
+  }
+  function dayNumber(value) {
+    var toUtc = function (v) { var p = v.split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]); };
+    return Math.round((toUtc(value) - toUtc(trip.startDate)) / 86400000) + 1;
+  }
+  function sizeText(bytes) { return (bytes / 1048576).toFixed(1) + 'MB'; }
+  function won(value) { return Number(value).toLocaleString('ko-KR') + '원'; }
+  function costSum(list) { return list.reduce(function (sum, r) { return sum + Number(r.cost || 0); }, 0); }
+  function costByKind() {
+    return KINDS.map(function (kind) {
+      var sum = costSum(records.filter(function (r) { return r.type === kind; }));
+      return sum ? kind + ' ' + won(sum) : '';
+    }).filter(Boolean).join(' · ');
+  }
+  /** 입력한 비용에서 쉼표, 공백, '원'을 뺀 숫자만 돌려줍니다. */
+  function costValue(text) {
+    var value = text.replace(/[,\s원]/g, '');
+    if (value && !/^\d{1,12}$/.test(value)) throw new Error('비용은 숫자로 입력해 주세요.');
+    return value && String(Number(value));
+  }
+  /** 입력하는 동안 천 단위 쉼표를 넣고, 커서는 치던 숫자 뒤에 그대로 둡니다. */
+  function formatCost(input) {
+    var digits = input.value.replace(/[,\s원]/g, '');
+    if (!/^\d{1,12}$/.test(digits)) return;
+    var after = input.value.slice(input.selectionStart).replace(/\D/g, '').length;
+    input.value = Number(digits).toLocaleString('ko-KR');
+    var caret = input.value.length;
+    while (after > 0 && caret > 0) { caret--; if (input.value[caret] !== ',') after--; }
+    input.setSelectionRange(caret, caret);
+  }
+
+  /* ---------- 네이버 지도와 현재위치 ---------- */
+  function naverSearch(text) {
+    return 'https://map.naver.com/' + (text ? 'p/search/' + encodeURIComponent(text) : '');
+  }
+  /** 안드로이드에서는 네이버 지도 앱에 핀을 찍어 열고, 앱이 없거나 PC이면 웹 지도에서 찾습니다. */
+  function naverSpot(spot, name) {
+    var web = naverSearch(spot.address || spot.lat + ',' + spot.lng);
+    if (!/Android/i.test(navigator.userAgent)) return web;
+    return 'intent://place?lat=' + spot.lat + '&lng=' + spot.lng + '&name=' + encodeURIComponent(name || '현재위치') +
+      '&appname=script.google.com#Intent;scheme=nmap;action=android.intent.action.VIEW;' +
+      'category=android.intent.category.BROWSABLE;package=com.nhn.android.nmap;' +
+      'S.browser_fallback_url=' + encodeURIComponent(web) + ';end';
+  }
+  function currentPosition() {
+    return new Promise(function (resolve, reject) {
+      if (!navigator.geolocation) { reject(new Error('이 브라우저에서는 현재위치를 쓸 수 없습니다.')); return; }
+      navigator.geolocation.getCurrentPosition(function (position) {
+        resolve({ lat: position.coords.latitude.toFixed(6), lng: position.coords.longitude.toFixed(6), address: '' });
+      }, function (error) {
+        reject(new Error(error.code === 1
+          ? '위치 권한이 꺼져 있습니다. 크롬의 사이트 설정에서 위치를 허용한 뒤 다시 눌러 주세요.'
+          : '현재위치를 찾지 못했습니다. 폰의 위치(GPS)를 켜고 다시 눌러 주세요.'));
+      }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+    });
+  }
+  function renderSpot() {
+    var spot = editing.spot;
+    $('spotBox').hidden = !spot;
+    if (spot) $('spotText').textContent = '등록된 현재위치: ' + (spot.address || spot.lat + ', ' + spot.lng);
+  }
+  function blobUrl(blob) { var url = URL.createObjectURL(blob); urls.push(url); return url; }
+  function clearUrls() { urls.forEach(function (u) { URL.revokeObjectURL(u); }); urls = []; }
+  function thumbNode(photo, onRemove) {
+    var box = el('div', 'thumb');
+    var open = el('button');
+    box.dataset.photo = photo.id;
+    open.setAttribute('aria-label', '사진 크게 보기');
+    if (photo.thumb) { var img = el('img'); img.alt = ''; img.src = blobUrl(photo.thumb); open.append(img); }
+    else open.textContent = photo.thumbFileId ? '불러오는 중' : '미리보기 없음';
+    open.onclick = function () { showPhoto(photo); };
+    box.append(open);
+    if (!photo.uploaded) box.append(el('span', 'wait', '대기'));
+    if (onRemove) {
+      var remove = el('button', 'remove', '×');
+      remove.setAttribute('aria-label', '사진 빼기');
+      remove.onclick = onRemove;
+      box.append(remove);
+    }
+    return box;
+  }
+  /** 폰에 원본이 있으면 바로, 이미 올린 사진이면 드라이브에서 불러와 보여 줍니다. */
+  async function showPhoto(photo) {
+    var url = '', closed = false;
+    function show(blob) {
+      if (closed) return;
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(blob);
+      $('photoFull').src = url;
+    }
+    $('photoDialog').onclose = function () {
+      closed = true;
+      if (url) URL.revokeObjectURL(url);
+      $('photoFull').removeAttribute('src');
+    };
+    $('photoNote').textContent = '';
+    $('photoDialog').showModal();
+    if (photo.original) { show(photo.original); return; }
+    if (photo.thumb) show(photo.thumb);
+    $('photoNote').textContent = '원본을 불러오는 중입니다.';
+    var note = '';
+    try { show(toBlob(await server('getPhotoData', photo.id, false))); }
+    catch (e) { note = '원본을 불러오지 못했습니다. ' + message(e); }
+    if (!closed) $('photoNote').textContent = note;
+  }
+  function ask(text, yes) {
+    return new Promise(function (resolve) {
+      var answer = false, dialog = $('askDialog');
+      $('askText').textContent = text;
+      $('askYes').textContent = yes;
+      $('askYes').onclick = function () { answer = true; dialog.close(); };
+      $('askNo').onclick = function () { dialog.close(); };
+      dialog.onclose = function () { resolve(answer); };
+      dialog.showModal();
+    });
+  }
+  async function run(form, work) {
+    if (busy) return;
+    var error = form.querySelector('.error');
+    var buttons = form.querySelectorAll('button');
+    busy = true;
+    error.textContent = '';
+    buttons.forEach(function (b) { b.disabled = true; });
+    try { await work(); }
+    catch (e) { error.textContent = message(e); error.scrollIntoView({ block: 'nearest' }); }
+    finally { busy = false; buttons.forEach(function (b) { b.disabled = false; }); }
+  }
+  function showLoadError(error, retry) {
+    var box = el('div', 'empty');
+    var button = el('button', '', '다시 불러오기');
+    button.onclick = retry;
+    box.append(el('p', 'error', message(error)), button);
+    $('main').replaceChildren(box);
+  }
+
+  /* ---------- 사진 올리기: 와이파이 자동, 바로 올리기 ---------- */
+  var MAX_UPLOAD = 30 * 1048576;       // 한 번에 보낼 수 있는 크기를 넘지 않도록 둔 한도
+  var UPLOAD_TIMEOUT = 5 * 60 * 1000;
+  var upload = { running: false, manual: false, total: 0, done: 0, note: '' };
+
+  function connectionType() { return (navigator.connection && navigator.connection.type) || ''; }
+  function onWifi() { return navigator.onLine && ['wifi', 'ethernet'].indexOf(connectionType()) !== -1; }
+  function toBase64(blob) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(reader.result.slice(reader.result.indexOf(',') + 1)); };
+      reader.onerror = function () { reject(reader.error); };
+      reader.readAsDataURL(blob);
+    });
+  }
+  function toBlob(file) {
+    var text = atob(file.data), bytes = new Uint8Array(text.length);
+    for (var i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+    return new Blob([bytes], { type: file.type });
+  }
+  function withTimeout(promise) {
+    var timer;
+    return Promise.race([promise, new Promise(function (resolve, reject) {
+      timer = setTimeout(function () { reject(new Error('응답이 없어 멈췄습니다.')); }, UPLOAD_TIMEOUT);
+    })]).finally(function () { clearTimeout(timer); });
+  }
+  /** 지금 쓰고 있는 기록에 새로 넣은 사진은 기록을 저장한 다음에 올립니다. */
+  function isBeingWritten(id) {
+    return $('recordDialog').open && editing.added.some(function (p) { return p.id === id; });
+  }
+
+  /** manual이 true이면 와이파이가 아니어도 올립니다. */
+  async function startUpload(manual) {
+    if (!session || session.mustChange) return;
+    if (upload.running) { upload.manual = upload.manual || manual; return; }
+    if (!manual && !onWifi()) { refreshUpload(); return; }
+    upload = { running: true, manual: manual, total: 0, done: 0, note: '' };
+    var tooLarge = 0, noRecord = 0;
+    try {
+      var list = (await waitingPhotos()).filter(function (p) { return !isBeingWritten(p.id); });
+      upload.total = list.length;
+      for (var i = 0; i < list.length; i++) {
+        if (!upload.manual && !onWifi()) break;
+        refreshUpload();
+        if (list[i].size > MAX_UPLOAD) { tooLarge++; continue; }
+        var photo = await getPhoto(list[i].id);
+        if (!photo || photo.uploaded) continue;
+        var result = await withTimeout(server('uploadPhoto',
+          { id: photo.id, recordId: photo.recordId, name: photo.name, type: photo.original.type, size: photo.size },
+          await toBase64(photo.original), photo.thumb ? await toBase64(photo.thumb) : ''));
+        if (result.noRecord) { noRecord++; continue; }
+        await markUploaded(photo.id, result.saved);
+        upload.done++;
+      }
+    } catch (e) {
+      upload.note = '사진을 올리다 멈췄습니다. ' + message(e) + ' 남은 사진은 폰에 그대로 있습니다.';
+    }
+    if (tooLarge) upload.note += ' 30MB가 넘는 사진 ' + tooLarge + '장은 올리지 못해 폰에 남아 있습니다.';
+    if (noRecord) upload.note += ' 기록이 없는 사진 ' + noRecord + '장은 올리지 않았습니다.';
+    upload.running = false;
+    refreshUpload();
+  }
+  /** 드라이브 저장이 확인된 사진만 폰에서 원본을 비우고 미리보기를 남깁니다. */
+  async function markUploaded(id, saved) {
+    var kept = false;
+    await photoStore('readwrite', function (store) {
+      var request = store.get(id);
+      request.onsuccess = function () {
+        var photo = request.result;
+        if (!photo) return;
+        kept = true;
+        photo.uploaded = true;
+        photo.original = null;
+        photo.thumbFileId = saved.thumbFileId;
+        store.put(photo);
+      };
+    });
+    if (!kept) { await server('deletePhotos', [id]); return; } // 올리는 사이에 사용자가 뺀 사진
+    photos.forEach(function (p) {
+      if (p.id === id) { p.uploaded = true; p.original = null; p.thumbFileId = saved.thumbFileId; }
+    });
+    document.querySelectorAll('[data-photo="' + id + '"] .wait').forEach(function (badge) { badge.remove(); });
+  }
+
+  /** 여행 목록과 여행 화면의 사진 저장 안내를 지금 상태로 바꿉니다. */
+  async function refreshUpload() {
+    var box = $('uploadBox');
+    if (!box) return;
+    if ($('tripPhotos')) {
+      var waitingHere = photos.filter(function (p) { return !p.uploaded; }).length;
+      $('tripPhotos').textContent = '사진 ' + photos.length + '장 (서버에 저장 ' + (photos.length - waitingHere) + '장, 폰에서 대기 ' + waitingHere + '장)';
+    }
+    var list;
+    try { list = await waitingPhotos(); }
+    catch (e) {
+      box.textContent = '이 브라우저에서는 사진을 보관할 수 없습니다. 크롬의 일반 창(시크릿 창이 아닌)에서 열어 주세요.';
+      return;
+    }
+    if (upload.running && upload.total) {
+      box.textContent = '구글 드라이브에 사진을 올리는 중입니다. ' + Math.min(upload.done + 1, upload.total) + '/' + upload.total + '장. 앱을 열어 두세요.';
+      return;
+    }
+    if (!list.length) { box.textContent = '폰에서 기다리는 사진이 없습니다.' + upload.note; return; }
+    var bytes = list.reduce(function (sum, p) { return sum + p.size; }, 0);
+    var how = onWifi() || !connectionType() ? '' : ' 와이파이에 연결되면 자동으로 올립니다.';
+    var button = el('button', '', '바로 올리기');
+    button.onclick = function () { startUpload(true); };
+    box.replaceChildren(el('span', '', '서버에 올릴 사진 ' + list.length + '장 (' + sizeText(bytes) + ')이 폰에 있습니다.' + how + (upload.note ? ' ' + upload.note.trim() : '')), button);
+  }
+  function uploadBox() {
+    var box = el('div', 'store', '사진을 확인하는 중입니다.');
+    box.id = 'uploadBox';
+    box.setAttribute('role', 'status');
+    return box;
+  }
+  if (navigator.connection) navigator.connection.addEventListener('change', function () { startUpload(false); });
+  window.addEventListener('online', function () { startUpload(false); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) startUpload(false); });
+
+  /* ---------- 폰의 뒤로 가기 ---------- */
+  function push(state) { history.pushState(state, ''); }
+  window.addEventListener('popstate', async function (event) {
+    if ($('photoDialog').open) { $('photoDialog').close(); push({ view: 'form' }); return; }
+    if ($('accountDialog').open) {
+      if (busy || $('askDialog').open) push({ view: 'form' }); else $('accountDialog').close();
+      return;
+    }
+    if (!session || session.mustChange) return;
+    if ($('recordDialog').open || $('tripDialog').open) {
+      push({ view: 'form' });
+      if (!$('askDialog').open) closeForm();
+      return;
+    }
+    var state = event.state || {};
+    var target = trips.find(function (t) { return t.id === state.tripId; });
+    if (state.view === 'form') return;
+    if (target) openTrip(target); else openHome();
+  });
+
+  /* ---------- 로그인 ---------- */
+  var LOGIN_KEY = 'travel-maker-login';
+  /** 비밀번호 대신, 서버가 내준 로그인 표시만 폰에 저장합니다. */
+  function saveSession(next, remember) {
+    session = next;
+    try {
+      var name = next ? next.name : readLogin(localStorage).name;
+      var keep = next ? remember : !!readLogin(localStorage).remember;
+      sessionStorage.removeItem(LOGIN_KEY);
+      localStorage.setItem(LOGIN_KEY, JSON.stringify(keep ? { remember: true, name: name, session: next } : {}));
+      if (next && !keep) sessionStorage.setItem(LOGIN_KEY, JSON.stringify({ session: next }));
+    } catch (e) { /* 저장할 수 없으면 앱을 닫을 때까지만 로그인이 유지됩니다. */ }
+  }
+  function readLogin(storage) {
+    try { return JSON.parse(storage.getItem(LOGIN_KEY)) || {}; } catch (e) { return {}; }
+  }
+  function savedLogin() {
+    try { return { local: readLogin(localStorage), tab: readLogin(sessionStorage) }; }
+    catch (e) { return { local: {}, tab: {} }; }
+  }
+  function field(text, type, autocomplete) {
+    var label = el('label', '', text), input = el('input');
+    input.type = type;
+    input.autocomplete = autocomplete;
+    input.maxLength = 100;
+    if (type === 'password') label.append(withShowButton(input));
+    else label.append(input);
+    return { label: label, input: input };
+  }
+  /** 비밀번호 칸 오른쪽에 보이기/숨기기 버튼을 붙입니다. */
+  function withShowButton(input) {
+    var box = el('span', 'secret'), button = el('button', '', '보이기');
+    button.setAttribute('aria-label', '비밀번호 보이기');
+    button.onclick = function (event) {
+      event.preventDefault();
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      button.textContent = show ? '숨기기' : '보이기';
+      button.setAttribute('aria-label', '비밀번호 ' + button.textContent);
+    };
+    box.append(input, button);
+    return box;
+  }
+  function submitButton(text) {
+    var button = el('button', 'primary', text);
+    button.type = 'submit';
+    button.style.cssText = 'width:100%;margin-top:18px';
+    return button;
+  }
+  function errorLine(text) {
+    var line = el('p', 'error', text || '');
+    line.setAttribute('role', 'alert');
+    return line;
+  }
+  function showLogin(note) {
+    viewToken++;
+    trip = null;
+    trips = [];
+    records = [];
+    photos = [];
+    clearUrls();
+    ['askDialog', 'photoDialog', 'recordDialog', 'tripDialog', 'accountDialog'].forEach(function (id) { if ($(id).open) $(id).close(); });
+    $('addButton').hidden = true;
+    var last = savedLogin().local;
+    var form = el('form', 'login');
+    var name = field('이름', 'text', 'username'), password = field('비밀번호', 'password', 'current-password');
+    var check = el('label', 'check'), box = el('input');
+    form.noValidate = true;
+    box.type = 'checkbox';
+    box.checked = !!last.remember;
+    name.input.value = last.name || '';
+    check.append(box, el('span', '', '로그인 저장'));
+    form.append(el('h1', '', '여행만들기 로그인'), name.label, password.label, check, errorLine(note), submitButton('로그인'));
+    form.onsubmit = function (event) {
+      event.preventDefault();
+      run(form, async function () {
+        if (!name.input.value.trim() || !password.input.value) throw new Error('이름과 비밀번호를 입력해 주세요.');
+        var result = await call('login', name.input.value, password.input.value, box.checked);
+        saveSession(result, box.checked);
+        enter();
+      });
+    };
+    $('main').replaceChildren(form);
+  }
+  /** 로그인한 뒤 첫 화면으로 갑니다. 임시 비밀번호이면 새 비밀번호부터 정합니다. */
+  function enter() {
+    if (!session.mustChange) { openHome(); return; }
+    viewToken++;
+    $('addButton').hidden = true;
+    var box = el('div', 'login');
+    box.append(passwordForm('새 비밀번호 정하기', function () {
+      session.mustChange = false;
+      saveSession(session, !!savedLogin().local.remember);
+      openHome();
+    }));
+    $('main').replaceChildren(box);
+  }
+  function passwordForm(title, done) {
+    var form = el('form');
+    var current = field('지금 비밀번호', 'password', 'current-password');
+    var next = field('새 비밀번호 (6자 이상)', 'password', 'new-password');
+    var again = field('새 비밀번호 한 번 더', 'password', 'new-password');
+    form.noValidate = true;
+    form.append(el('h2', '', title), current.label, next.label, again.label, errorLine(), submitButton('비밀번호 변경'));
+    form.onsubmit = function (event) {
+      event.preventDefault();
+      run(form, async function () {
+        if (next.input.value !== again.input.value) throw new Error('새 비밀번호 두 개가 서로 다릅니다.');
+        await server('changePassword', current.input.value, next.input.value);
+        form.reset();
+        done(form);
+      });
+    };
+    return form;
+  }
+
+  /* ---------- 내 계정과 사용자 관리 ---------- */
+  function openAccount() {
+    var body = $('accountBody');
+    var bar = el('div', 'bar'), close = el('button', 'plain', '닫기'), leave = el('button', 'danger', '로그아웃');
+    bar.style.margin = '0 -10px';
+    close.onclick = function () { if (!busy) $('accountDialog').close(); };
+    leave.onclick = async function () {
+      if (busy) return;
+      server('logout').catch(function () {});
+      saveSession(null);
+      showLogin();
+    };
+    bar.append(leave, close);
+    var password = passwordForm('비밀번호 변경', function (form) {
+      form.querySelector('.error').textContent = '비밀번호를 바꿨습니다. 다른 기기에서는 다시 로그인해야 합니다.';
+    });
+    password.style.padding = '0';
+    body.replaceChildren(bar, el('h2', '', session.name + ' 님'), password);
+    if (session.isAdmin) body.append(userManager());
+    push({ view: 'form' });
+    $('accountDialog').showModal();
+    $('accountDialog').scrollTop = 0;
+  }
+  function userManager() {
+    var form = el('form'), list = el('div', '', '사용자를 불러오는 중입니다.');
+    var name = field('이름', 'text', 'off'), password = field('처음 비밀번호 (6자 이상)', 'password', 'new-password');
+    form.style.cssText = 'padding:0;margin-top:32px';
+    form.noValidate = true;
+    form.append(el('h2', '', '사용자 관리'), list, name.label, password.label, errorLine(), submitButton('사용자 추가'));
+    async function load() {
+      var users = await server('getUsers');
+      list.replaceChildren.apply(list, users.map(function (user) {
+        var row = el('div', 'userRow');
+        row.append(el('span', '', user.name + (user.isAdmin ? ' (관리자)' : '')));
+        if (!user.isAdmin) {
+          var remove = el('button', 'danger', '삭제');
+          remove.setAttribute('aria-label', user.name + ' 삭제');
+          remove.onclick = async function () {
+            if (!(await ask('"' + user.name + '" 사용자를 삭제할까요? 더는 로그인할 수 없습니다. 여행 기록은 그대로 남습니다.', '삭제'))) return;
+            run(form, async function () { await server('deleteUser', user.id); await load(); });
+          };
+          row.append(remove);
+        }
+        return row;
+      }));
+    }
+    form.onsubmit = function (event) {
+      event.preventDefault();
+      run(form, async function () {
+        await server('addUser', name.input.value, password.input.value);
+        form.reset();
+        await load();
+      });
+    };
+    load().catch(function (e) { list.textContent = message(e); });
+    return form;
+  }
+
+  /* ---------- 여행 목록 ---------- */
+  async function openHome() {
+    var token = ++viewToken;
+    trip = null;
+    $('addButton').hidden = true;
+    $('main').replaceChildren(el('p', 'empty', '여행을 불러오는 중입니다.'));
+    try {
+      var loaded = await server('getTrips');
+      if (token !== viewToken) return;
+      trips = loaded;
+      renderHome();
+    } catch (e) { if (token === viewToken) showLoadError(e, openHome); }
+  }
+  function renderHome() {
+    var main = $('main');
+    clearUrls();
+    var account = el('div', 'bar'), mine = el('button', 'plain', '내 계정');
+    account.style.margin = '0 -10px 0 0';
+    mine.onclick = openAccount;
+    account.append(el('h1', '', '여행 기록'), mine);
+    main.replaceChildren(account);
+    main.append(uploadBox());
+    refreshUpload();
+    startUpload(false);
+    if (!trips.length) main.append(el('p', 'empty', '아직 여행이 없습니다. 아래 버튼으로 첫 여행을 만들어 주세요.'));
+    trips.slice().sort(function (a, b) { return b.startDate.localeCompare(a.startDate); }).forEach(function (item) {
+      var card = el('button', 'card');
+      card.append(el('strong', '', item.title), el('span', 'sub', dateText(item.startDate) + ' ~ ' + dateText(item.endDate)));
+      card.onclick = function () { push({ view: 'trip', tripId: item.id }); openTrip(item); };
+      main.append(card);
+    });
+    $('addButton').textContent = '새 여행 만들기';
+    $('addButton').onclick = function () { editTrip(null); };
+    $('addButton').hidden = false;
+  }
+
+  /* ---------- 여행 만들기와 수정 ---------- */
+  function editTrip(item) {
+    var form = $('tripForm');
+    editingTrip = item;
+    $('tripHeading').textContent = item ? '여행 정보 수정' : '새 여행';
+    form.elements.title.value = item ? item.title : '';
+    form.elements.startDate.value = item ? item.startDate : today();
+    form.elements.endDate.value = item ? item.endDate : today();
+    form.elements.companions.value = item ? item.companions : '';
+    form.elements.transport.value = item ? item.transport : '';
+    $('tripTotal').hidden = !item;
+    $('tripTotal').textContent = item ? '전체 사용 비용 ' + won(costSum(records)) : '';
+    form.querySelector('.error').textContent = '';
+    $('deleteTrip').hidden = !item;
+    form.dataset.dirty = '';
+    form.dataset.id = item ? item.id : crypto.randomUUID();
+    push({ view: 'form' });
+    $('tripDialog').showModal();
+  }
+  $('tripForm').onsubmit = function (event) {
+    event.preventDefault();
+    var form = event.target, f = form.elements;
+    run(form, async function () {
+      var saved = await server('saveTrip', {
+        id: form.dataset.id, title: f.title.value.trim(), startDate: f.startDate.value, endDate: f.endDate.value,
+        companions: f.companions.value.trim(), transport: f.transport.value.trim()
+      });
+      $('tripDialog').close();
+      trips = trips.filter(function (t) { return t.id !== saved.id; }).concat(saved);
+      openTrip(saved);
+    });
+  };
+  $('deleteTrip').onclick = async function () {
+    var item = editingTrip;
+    if (!(await ask('"' + item.title + '"의 모든 기록과 사진을 삭제할까요? 기록과 폰에서 대기 중인 사진은 되돌릴 수 없고, 서버에 저장된 사진은 구글 드라이브 휴지통으로 옮깁니다.', '삭제'))) return;
+    run($('tripForm'), async function () {
+      await server('deleteTrip', item.id);
+      $('tripDialog').close();
+      var list = await tripPhotos(item.id);
+      await removePhotos(list.map(function (p) { return p.id; }));
+      openHome();
+    });
+  };
+
+  /* ---------- 여행 한 건: 일자별 시간순 기록 ---------- */
+  async function openTrip(item) {
+    var token = ++viewToken;
+    trip = item;
+    $('addButton').hidden = true;
+    $('main').replaceChildren(el('p', 'empty', '기록을 불러오는 중입니다.'));
+    try {
+      // 폰의 사진을 먼저 읽어야, 그 사이에 올라간 사진도 서버 목록에서 빠지지 않습니다.
+      var local = await tripPhotos(item.id).catch(function () { return []; });
+      var loaded = await Promise.all([server('getRecords', item.id), server('getPhotos', item.id)]);
+      if (token !== viewToken) return;
+      records = loaded[0];
+      photos = mergePhotos(local, loaded[1]);
+      renderTrip();
+      startUpload(false);
+      loadThumbs(token);
+    } catch (e) { if (token === viewToken) showLoadError(e, function () { openTrip(item); }); }
+  }
+  /** 폰에 있는 사진과 서버에 있는 사진을 합칩니다. 다른 기기에서 지운 사진은 폰에서도 뺍니다. */
+  function mergePhotos(local, saved) {
+    var savedIds = new Set(saved.map(function (p) { return p.id; }));
+    var gone = local.filter(function (p) { return p.uploaded && !savedIds.has(p.id); }).map(function (p) { return p.id; });
+    if (gone.length) removePhotos(gone).catch(function () {});
+    var kept = local.filter(function (p) { return gone.indexOf(p.id) === -1; });
+    var localIds = new Set(kept.map(function (p) { return p.id; }));
+    return kept.concat(saved.filter(function (p) { return !localIds.has(p.id); }).map(function (p) {
+      return {
+        id: p.id, tripId: p.tripId, recordId: p.recordId, name: p.name, size: Number(p.size),
+        uploaded: true, original: null, thumb: null, thumbFileId: p.thumbFileId
+      };
+    }));
+  }
+  /** 이 기기에 미리보기가 없는 사진만 서버에서 받아 두고, 다음부터는 받아 둔 것을 씁니다. */
+  async function loadThumbs(token) {
+    var missing = photos.filter(function (p) { return !p.thumb && p.thumbFileId; });
+    for (var i = 0; i < missing.length && token === viewToken; i++) {
+      var photo = missing[i];
+      try {
+        photo.thumb = toBlob(await server('getPhotoData', photo.id, true));
+        await putPhotos([photo]).catch(function () {});
+      } catch (e) { photo.thumbFileId = ''; }
+      document.querySelectorAll('[data-photo="' + photo.id + '"]').forEach(function (box) {
+        box.firstChild.replaceWith(thumbNode(photo).firstChild);
+      });
+    }
+  }
+  function renderTrip() {
+    var main = $('main');
+    clearUrls();
+    var bar = el('div', 'bar');
+    var back = el('button', 'plain', '← 여행 목록');
+    var edit = el('button', 'plain', '여행 정보');
+    back.onclick = function () { push({ view: 'home' }); openHome(); };
+    edit.onclick = function () { editTrip(trip); };
+    bar.append(back, edit);
+    var info = el('dl', 'info');
+    [['동행', trip.companions || '미입력'], ['교통수단', trip.transport || '미입력']].forEach(function (item) {
+      info.append(el('dt', '', item[0]), el('dd', '', item[1]));
+    });
+    info.append(el('dt', '', '전체 비용'), el('dd', 'total', won(costSum(records))));
+    if (costByKind()) info.append(el('dt', '', '종류별'), el('dd', '', costByKind()));
+    main.replaceChildren(bar, el('h1', '', trip.title),
+      el('p', 'sub', dateText(trip.startDate) + ' ~ ' + dateText(trip.endDate)), info,
+      uploadBox());
+    var summary = el('dd');
+    summary.id = 'tripPhotos';
+    info.append(el('dt', '', '사진'), summary);
+    refreshUpload();
+
+    // 기록 저장 도중 앱이 꺼지면 사진만 남을 수 있어, 다시 기록으로 만들 수 있게 보여 줍니다.
+    var known = new Set(records.map(function (r) { return r.id; }));
+    var orphans = {};
+    photos.forEach(function (p) { if (!known.has(p.recordId)) (orphans[p.recordId] = orphans[p.recordId] || []).push(p); });
+    Object.keys(orphans).forEach(function (recordId) {
+      var card = el('div', 'card'), thumbs = el('div', 'thumbs'), make = el('button', '', '기록으로 만들기');
+      card.append(el('strong', '', '기록이 없는 사진 ' + orphans[recordId].length + '장'));
+      orphans[recordId].forEach(function (p) { thumbs.append(thumbNode(p)); });
+      make.style.marginTop = '12px';
+      make.onclick = function () { editRecord(null, recordId); };
+      card.append(thumbs, make);
+      main.append(card);
+    });
+
+    if (!records.length) main.append(el('p', 'empty', '아직 기록이 없습니다. 아래 버튼으로 첫 기록을 남겨 주세요.'));
+    var lastDate = '';
+    records.slice().sort(function (a, b) {
+      return (a.date + a.time).localeCompare(b.date + b.time);
+    }).forEach(function (record) {
+      if (record.date !== lastDate) {
+        lastDate = record.date;
+        var n = dayNumber(record.date);
+        main.append(el('h2', '', (n > 0 ? n + '일차 · ' : '') + dateText(record.date)));
+      }
+      var row = el('div', 'row'), card = el('div', 'card'), time = el('time', '', record.time);
+      var head = el('div', 'bar');
+      head.style.margin = '-6px -8px 0 0';
+      var change = el('button', 'plain', '수정');
+      change.setAttribute('aria-label', (record.title || record.type) + ' 수정');
+      change.onclick = function () { editRecord(record); };
+      head.append(el('span', 'kind', record.type), change);
+      card.append(head);
+      if (record.title) card.append(el('strong', '', record.title));
+      var where = record.type === '교통편' ? [record.fromPlace, record.toPlace].filter(Boolean).join(' → ') : record.place;
+      if (where && record.lat) {
+        var link = el('a', 'mapLink', where);
+        link.href = naverSpot(record, where);
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.setAttribute('aria-label', where + ', 네이버 지도에서 열기');
+        card.append(link);
+      } else if (where) card.append(el('p', 'sub', where));
+      if (record.cost) card.append(el('p', 'cost', won(record.cost)));
+      if (record.memo) card.append(el('p', 'memo', record.memo));
+      var mine = photos.filter(function (p) { return p.recordId === record.id; });
+      if (mine.length) {
+        var thumbs = el('div', 'thumbs');
+        mine.forEach(function (p) { thumbs.append(thumbNode(p)); });
+        card.append(thumbs);
+      }
+      row.append(time, card);
+      main.append(row);
+    });
+    $('addButton').textContent = '기록 추가';
+    $('addButton').onclick = function () { editRecord(null); };
+    $('addButton').hidden = false;
+  }
+
+  /* ---------- 기록 쓰기와 수정 ---------- */
+  function setKind(kind) {
+    editing.kind = kind;
+    $('kinds').querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.textContent === kind)); });
+    $('titleLabel').textContent = TITLE_LABEL[kind];
+    $('routeFields').hidden = kind !== '교통편';
+    $('placeField').hidden = kind === '교통편';
+  }
+  KINDS.forEach(function (kind) {
+    var button = el('button', '', kind);
+    button.onclick = function () { editing.dirty = true; setKind(kind); };
+    $('kinds').append(button);
+  });
+  function editRecord(record, orphanId) {
+    var form = $('recordForm'), f = form.elements;
+    var id = record ? record.id : orphanId || crypto.randomUUID();
+    editing = {
+      id: id, isNew: !record, dirty: false, added: [], removed: [],
+      photos: photos.filter(function (p) { return p.recordId === id; }),
+      spot: record && record.lat ? { lat: record.lat, lng: record.lng, address: record.address } : null
+    };
+    var day = today();
+    var last = records.map(function (r) { return r.date; }).sort().pop();
+    f.date.value = record ? record.date : day >= trip.startDate && day <= trip.endDate ? day : last || trip.startDate;
+    f.time.value = record ? record.time : now();
+    ['title', 'fromPlace', 'toPlace', 'place', 'memo'].forEach(function (key) { f[key].value = record ? record[key] : ''; });
+    f.cost.value = record && record.cost ? Number(record.cost).toLocaleString('ko-KR') : '';
+    $('recordHeading').textContent = record ? '기록 수정' : '새 기록';
+    $('deleteRecord').hidden = !record;
+    form.querySelector('.error').textContent = '';
+    setKind(record ? record.type : orphanId ? '사진' : '교통편');
+    renderFormPhotos();
+    renderSpot();
+    push({ view: 'form' });
+    $('recordDialog').showModal();
+    $('recordDialog').scrollTop = 0;
+  }
+  function renderFormPhotos() {
+    $('formPhotos').replaceChildren.apply($('formPhotos'), editing.photos.map(function (photo) {
+      return thumbNode(photo, function () {
+        editing.dirty = true;
+        editing.photos = editing.photos.filter(function (p) { return p !== photo; });
+        editing.removed.push(photo.id);
+        renderFormPhotos();
+      });
+    }));
+  }
+  $('recordForm').elements.cost.oninput = function (event) { formatCost(event.target); };
+  $('findPlace').onclick = function () {
+    var f = $('recordForm').elements;
+    this.href = naverSearch(f.place.value.trim() || f.title.value.trim());
+  };
+  $('spotLink').onclick = function () {
+    this.href = naverSpot(editing.spot, $('recordForm').elements.place.value.trim());
+  };
+  $('spotLink').href = 'https://map.naver.com/';
+  $('locate').onclick = function () {
+    run($('recordForm'), async function () {
+      $('locate').textContent = '위치 찾는 중';
+      try {
+        var place = $('recordForm').elements.place;
+        var before = editing.spot;
+        var spot = await currentPosition();
+        // 주소를 못 찾아도 좌표는 등록합니다.
+        spot.address = await server('findAddress', spot.lat, spot.lng).catch(function () { return ''; });
+        // 직접 적은 장소 이름은 그대로 두고, 비어 있거나 이전 위치의 주소일 때만 채웁니다.
+        var typed = place.value.trim();
+        if (!typed || typed === '현재위치' || (before && typed === before.address)) place.value = spot.address || '현재위치';
+        editing.spot = spot;
+        editing.dirty = true;
+        renderSpot();
+      } finally { $('locate').textContent = '현재위치'; }
+    });
+  };
+  $('clearSpot').onclick = function () {
+    editing.spot = null;
+    editing.dirty = true;
+    renderSpot();
+  };
+  $('pickPhotos').onclick = function () { $('photoInput').click(); };
+  $('photoInput').onchange = function (event) {
+    var files = Array.from(event.target.files);
+    event.target.value = '';
+    if (!files.length) return;
+    editing.dirty = true;
+    $('pickPhotos').textContent = '사진 준비 중';
+    run($('recordForm'), async function () {
+      try {
+        for (var i = 0; i < files.length; i++) {
+          var photo = await makePhoto(files[i]);
+          editing.photos.push(photo);
+          editing.added.push(photo);
+        }
+      } finally {
+        $('pickPhotos').textContent = '사진 추가';
+        renderFormPhotos();
+      }
+    });
+  };
+  $('recordForm').onsubmit = function (event) {
+    event.preventDefault();
+    var form = event.target, f = form.elements;
+    run(form, async function () {
+      var route = editing.kind === '교통편';
+      var cost = costValue(f.cost.value);
+      if (!f.title.value.trim() && !f.memo.value.trim() && !cost && !editing.photos.length) {
+        throw new Error('이름, 비용, 메모, 사진 중 하나는 넣어 주세요.');
+      }
+      // 사진을 폰에 먼저 보관한 다음 기록을 서버에 저장합니다.
+      var added = editing.added.filter(function (p) { return editing.photos.indexOf(p) !== -1; });
+      if (added.length) {
+        await putPhotos(added);
+        if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+      }
+      var spot = route ? null : editing.spot;
+      await server('saveRecord', {
+        id: editing.id, tripId: trip.id, date: f.date.value, time: f.time.value, type: editing.kind,
+        title: f.title.value.trim(), fromPlace: route ? f.fromPlace.value.trim() : '', toPlace: route ? f.toPlace.value.trim() : '',
+        place: route ? '' : f.place.value.trim() || (spot ? spot.address || '현재위치' : ''), memo: f.memo.value.trim(), cost: cost,
+        lat: spot ? spot.lat : '', lng: spot ? spot.lng : '', address: spot ? spot.address : ''
+      });
+      if (editing.removed.length) {
+        await server('deletePhotos', editing.removed);
+        await removePhotos(editing.removed);
+      }
+      $('recordDialog').close();
+      openTrip(trip);
+    });
+  };
+  $('deleteRecord').onclick = async function () {
+    if (!(await ask('이 기록과 사진을 삭제할까요? 기록과 폰에서 대기 중인 사진은 되돌릴 수 없고, 서버에 저장된 사진은 구글 드라이브 휴지통으로 옮깁니다.', '삭제'))) return;
+    run($('recordForm'), async function () {
+      await server('deleteRecord', editing.id);
+      await removePhotos(photos.filter(function (p) { return p.recordId === editing.id; }).map(function (p) { return p.id; }));
+      $('recordDialog').close();
+      openTrip(trip);
+    });
+  };
+
+  /* ---------- 입력창 닫기 ---------- */
+  $('tripForm').oninput = function () { $('tripForm').dataset.dirty = '1'; };
+  $('recordForm').oninput = function () { editing.dirty = true; };
+  async function closeForm() {
+    if (busy) return;
+    var isRecord = $('recordDialog').open;
+    var dirty = isRecord ? editing.dirty : $('tripForm').dataset.dirty;
+    if (dirty && !(await ask('저장하지 않은 내용이 있습니다. 닫을까요?', '닫기'))) return;
+    // 저장에 실패한 뒤 닫는 경우, 이번에 넣은 사진을 보관함에서 뺍니다.
+    if (isRecord && editing.added.length) removePhotos(editing.added.map(function (p) { return p.id; })).catch(function () {});
+    (isRecord ? $('recordDialog') : $('tripDialog')).close();
+  }
+  document.querySelectorAll('.cancel').forEach(function (b) { b.onclick = closeForm; });
+  ['tripDialog', 'recordDialog'].forEach(function (id) {
+    $(id).addEventListener('cancel', function (event) { if (event.target === $(id)) { event.preventDefault(); closeForm(); } });
+  });
+  $('photoClose').onclick = function () { $('photoDialog').close(); };
+
+  var saved = savedLogin();
+  session = saved.tab.session || saved.local.session || null;
+  if (session) enter(); else showLogin();
+})();
+</script>
+</body>
+</html>
