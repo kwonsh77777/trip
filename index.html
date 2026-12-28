@@ -48,6 +48,7 @@ p{margin:0}
 .login{max-width:420px;margin:8vh auto 0;background:var(--card);border:1px solid var(--line);border-radius:18px}
 .login h1{margin:4px 0 8px}
 .userRow{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:48px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#accessTrip{display:block;width:100%;min-height:48px;margin-top:5px;padding:10px 12px;border:1px solid #9eaaa5;border-radius:10px;background:#fff;font:inherit;color:inherit}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .tools a,.tools button{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:10px;background:var(--main-soft);color:var(--main);font-size:15px;font-weight:600;text-decoration:none}
 .spot{margin-top:8px;font-size:14px;color:var(--sub);overflow-wrap:anywhere}
@@ -502,7 +503,7 @@ textarea{min-height:88px;resize:vertical}
     if (upload.running) { upload.manual = upload.manual || manual; return; }
     if (!manual && !onWifi()) { refreshUpload(); return; }
     upload = { running: true, manual: manual, total: 0, done: 0, note: '' };
-    var tooLarge = 0, noRecord = 0;
+    var tooLarge = 0, noRecord = 0, noAccess = 0;
     try {
       var list = (await waitingPhotos()).filter(function (p) { return !isBeingWritten(p.id); });
       upload.total = list.length;
@@ -515,6 +516,7 @@ textarea{min-height:88px;resize:vertical}
         var result = await withTimeout(server('uploadPhoto',
           { id: photo.id, recordId: photo.recordId, name: photo.name, type: photo.original.type, size: photo.size },
           await toBase64(photo.original), photo.thumb ? await toBase64(photo.thumb) : ''));
+        if (result.noAccess) { noAccess++; continue; }
         if (result.noRecord) { noRecord++; continue; }
         changeData(function (saved) { putRow(saved.photos, result.saved); });
         await markUploaded(photo.id, result.saved);
@@ -525,6 +527,7 @@ textarea{min-height:88px;resize:vertical}
     }
     if (tooLarge) upload.note += ' 30MB가 넘는 사진 ' + tooLarge + '장은 올리지 못해 폰에 남아 있습니다.';
     if (noRecord) upload.note += ' 기록이 없는 사진 ' + noRecord + '장은 올리지 않았습니다.';
+    if (noAccess) upload.note += ' 지정되지 않은 여행의 사진 ' + noAccess + '장은 올리지 않고 폰에 두었습니다.';
     upload.running = false;
     refreshUpload();
   }
@@ -649,7 +652,9 @@ textarea{min-height:88px;resize:vertical}
     if (data) {
       compare('trips', function (kind, row) {
         count(row.id, 'trip-' + kind);
-        if (kind === 'deleted') gone.push(row.title);
+        if (kind !== 'deleted') return;
+        gone.push(row.title);
+        forgetPhotos(row.id);
       });
       compare('records', function (kind, row) { count(row.tripId, 'record-' + kind); });
       compare('photos', function (kind, row) { if (kind !== 'edited') count(row.tripId, 'photo-' + kind); });
@@ -662,8 +667,14 @@ textarea{min-height:88px;resize:vertical}
     sync.at = data.checkedAt;
     writeData();
     sync.result = first ? '모든 여행 목록을 폰에 저장했습니다.' : changed ? '서버에서 새 내용을 받았습니다.' : '서버에 바뀐 내용이 없습니다.';
-    if (gone.length) sync.result += ' 삭제된 여행: ' + gone.join(', ');
+    if (gone.length) sync.result += (session.isAdmin ? ' 삭제된 여행: ' : ' 삭제되었거나 볼 수 없게 된 여행: ') + gone.join(', ');
     return changed;
+  }
+  /** 목록에서 빠진 여행의 사진 미리보기를 폰에서도 지웁니다. 아직 올리지 않은 사진은 남겨 둡니다. */
+  function forgetPhotos(tripId) {
+    tripPhotos(tripId).then(function (list) {
+      return removePhotos(list.filter(function (p) { return p.uploaded; }).map(function (p) { return p.id; }));
+    }).catch(function () { /* 다음에 이 여행을 열 때 다시 정리합니다. */ });
   }
   function newsText(tripId) {
     var news = data.news[tripId];
@@ -888,12 +899,15 @@ textarea{min-height:88px;resize:vertical}
     });
     password.style.padding = '0';
     body.replaceChildren(bar, el('h2', '', session.name + ' 님'), password);
-    if (session.isAdmin) body.append(userManager());
+    if (session.isAdmin) {
+      var access = accessManager();
+      body.append(userManager(access.load), access.form);
+    }
     push({ view: 'form' });
     $('accountDialog').showModal();
     $('accountDialog').scrollTop = 0;
   }
-  function userManager() {
+  function userManager(onChange) {
     var form = el('form'), list = el('div', '', '사용자를 불러오는 중입니다.');
     var name = field('이름', 'text', 'off'), password = field('처음 비밀번호 (6자 이상)', 'password', 'new-password');
     form.style.cssText = 'padding:0;margin-top:32px';
@@ -909,7 +923,7 @@ textarea{min-height:88px;resize:vertical}
           remove.setAttribute('aria-label', user.name + ' 삭제');
           remove.onclick = async function () {
             if (!(await ask('"' + user.name + '" 사용자를 삭제할까요? 더는 로그인할 수 없습니다. 여행 기록은 그대로 남습니다.', '삭제'))) return;
-            run(form, async function () { await server('deleteUser', user.id); await load(); });
+            run(form, async function () { await server('deleteUser', user.id); await load(); await onChange(); });
           };
           row.append(remove);
         }
@@ -922,10 +936,72 @@ textarea{min-height:88px;resize:vertical}
         await server('addUser', name.input.value, password.input.value);
         form.reset();
         await load();
+        await onChange();
       });
     };
     load().catch(function (e) { list.textContent = message(e); });
     return form;
+  }
+  /** 여행을 고르고, 그 여행을 볼 사용자를 체크합니다. 체크하면 바로 저장됩니다. */
+  function accessManager() {
+    var form = el('form'), body = el('div', '', '여행을 불러오는 중입니다.');
+    var done = el('p', 'sub'), chosen = '';
+    form.style.cssText = 'padding:0;margin-top:32px';
+    form.onsubmit = function (event) { event.preventDefault(); };
+    done.setAttribute('role', 'status');
+    form.append(el('h2', '', '여행별 사용자 지정'), el('p', 'sub', '체크한 사용자만 그 여행을 보고 기록과 사진을 추가할 수 있습니다. 관리자는 모든 여행을 봅니다.'), body, done, errorLine());
+    async function load() {
+      done.textContent = '';
+      var all;
+      try { all = await server('getTripAccess'); }
+      catch (e) { body.textContent = message(e); return; }
+      if (!all.trips.length || !all.users.length) {
+        body.textContent = all.trips.length ? '먼저 위에서 사용자를 추가해 주세요.' : '아직 여행이 없습니다.';
+        return;
+      }
+      var label = el('label', '', '여행'), select = el('select'), people = el('div');
+      select.id = 'accessTrip';
+      all.trips.sort(function (a, b) { return b.startDate.localeCompare(a.startDate); }).forEach(function (item) {
+        var option = el('option', '', item.title + ' (' + item.startDate + ')');
+        option.value = item.id;
+        select.append(option);
+      });
+      if (all.trips.some(function (t) { return t.id === chosen; })) select.value = chosen;
+      function showPeople() {
+        chosen = select.value;
+        people.replaceChildren.apply(people, all.users.map(function (user) { return personCheck(all, select, user); }));
+      }
+      select.onchange = function () { done.textContent = ''; showPeople(); };
+      showPeople();
+      label.append(select);
+      body.replaceChildren(label, people);
+    }
+    function personCheck(all, select, user) {
+      var tripId = select.value;
+      var line = el('label', 'check'), box = el('input');
+      box.type = 'checkbox';
+      box.checked = all.access.some(function (row) { return row.tripId === tripId && row.userId === user.id; });
+      line.append(box, el('span', '', user.name));
+      box.onchange = async function () {
+        var allowed = box.checked, saved = false;
+        if (busy) { box.checked = !allowed; return; }
+        var inputs = form.querySelectorAll('input,select');
+        done.textContent = '저장하는 중입니다.';
+        inputs.forEach(function (input) { input.disabled = true; });
+        await run(form, async function () {
+          await server('setTripAccess', tripId, user.id, allowed);
+          saved = true;
+        });
+        inputs.forEach(function (input) { input.disabled = false; });
+        if (!saved) { box.checked = !allowed; done.textContent = ''; return; }
+        all.access = all.access.filter(function (row) { return row.tripId !== tripId || row.userId !== user.id; });
+        if (allowed) all.access.push({ tripId: tripId, userId: user.id });
+        done.textContent = user.name + (allowed ? ' 님이 이 여행을 볼 수 있습니다.' : ' 님에게 이 여행이 보이지 않습니다.');
+      };
+      return line;
+    }
+    load();
+    return { form: form, load: load };
   }
 
   /* ---------- 여행 목록 ---------- */
@@ -952,7 +1028,7 @@ textarea{min-height:88px;resize:vertical}
     refreshUpload();
     showSync();
     startUpload(false);
-    if (!trips.length) main.append(el('p', 'empty', '아직 여행이 없습니다. 아래 버튼으로 첫 여행을 만들어 주세요.'));
+    if (!trips.length) main.append(el('p', 'empty', session.isAdmin ? '아직 여행이 없습니다. 아래 버튼으로 첫 여행을 만들어 주세요.' : '볼 수 있는 여행이 없습니다. 관리자가 여행을 지정하면 여기에 나옵니다. 아래 버튼으로 직접 만들 수도 있습니다.'));
     trips.slice().sort(function (a, b) { return b.startDate.localeCompare(a.startDate); }).forEach(function (item) {
       var card = el('button', 'card');
       card.append(el('strong', '', item.title), el('span', 'sub', dateText(item.startDate) + ' ~ ' + dateText(item.endDate)));
