@@ -67,8 +67,16 @@ dialog::backdrop{background:rgba(10,20,17,.55)}
 dialog.sheet{width:100%;max-width:640px;max-height:94dvh;margin:auto auto 0;border-radius:18px 18px 0 0;overflow:auto}
 dialog.ask{width:calc(100% - 48px);max-width:360px;border-radius:16px;padding:20px}
 dialog.photo{width:100vw;height:100dvh;max-width:none;max-height:none;background:#000}
-dialog.photo img{width:100%;height:100%;object-fit:contain}
-dialog.photo p{position:fixed;left:0;right:0;bottom:24px;text-align:center;color:#fff}
+#photoList{height:100dvh;overflow-y:scroll;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;outline:0}
+.slide{position:relative;height:100dvh;scroll-snap-align:start;scroll-snap-stop:always}
+.slide img{width:100%;height:100%;object-fit:contain;display:block}
+.slide img:not([src]){visibility:hidden}
+.slide p{position:absolute;left:0;right:0;bottom:56px;padding:0 16px;text-align:center;color:#fff;text-shadow:0 1px 3px #000}
+#photoCount{position:fixed;top:12px;left:12px;padding:9px 14px;border-radius:10px;background:rgba(0,0,0,.7);color:#fff;font-variant-numeric:tabular-nums}
+#photoHint{position:fixed;left:0;right:0;bottom:18px;text-align:center;font-size:14px;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}
+.sync{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;font-size:14px;color:var(--sub)}
+.sync button{flex:none;font-size:14px}
+.news{display:block;margin-top:4px;color:var(--main);font-size:14px;font-weight:600}
 dialog.photo button{position:fixed;top:12px;right:12px;background:rgba(0,0,0,.7);color:#fff}
 form{padding:18px 16px 24px}
 form h2{margin:0 0 6px;font-size:19px}
@@ -146,7 +154,7 @@ textarea{min-height:88px;resize:vertical}
 <dialog class="ask" id="askDialog"><p id="askText"></p>
   <div class="actions"><button type="button" id="askNo">취소</button><button type="button" class="primary" id="askYes"></button></div>
 </dialog>
-<dialog class="photo" id="photoDialog"><img id="photoFull" alt="선택한 사진"><p id="photoNote" role="status"></p><button type="button" id="photoClose">닫기</button></dialog>
+<dialog class="photo" id="photoDialog"><div id="photoList" tabindex="-1"></div><p id="photoCount" role="status"></p><p id="photoHint">위아래로 밀면 다른 사진이 나옵니다</p><button type="button" id="photoClose">닫기</button></dialog>
 
 <script>
 (function () {
@@ -354,7 +362,7 @@ textarea{min-height:88px;resize:vertical}
     open.setAttribute('aria-label', '사진 크게 보기');
     if (photo.thumb) { var img = el('img'); img.alt = ''; img.src = blobUrl(photo.thumb); open.append(img); }
     else open.textContent = photo.thumbFileId ? '불러오는 중' : '미리보기 없음';
-    open.onclick = function () { showPhoto(photo); };
+    open.onclick = function () { showPhoto(photo, onRemove ? editing.photos : photosOnScreen()); };
     box.append(open);
     if (!photo.uploaded) box.append(el('span', 'wait', '대기'));
     if (onRemove) {
@@ -365,29 +373,67 @@ textarea{min-height:88px;resize:vertical}
     }
     return box;
   }
-  /** 폰에 원본이 있으면 바로, 이미 올린 사진이면 드라이브에서 불러와 보여 줍니다. */
-  async function showPhoto(photo) {
-    var url = '', closed = false;
-    function show(blob) {
-      if (closed) return;
-      if (url) URL.revokeObjectURL(url);
-      url = URL.createObjectURL(blob);
-      $('photoFull').src = url;
+  /** 화면에 보이는 순서대로 이 여행의 사진을 모읍니다. */
+  function photosOnScreen() {
+    return Array.from($('main').querySelectorAll('[data-photo]')).map(function (box) {
+      return photos.find(function (p) { return p.id === box.dataset.photo; });
+    }).filter(Boolean);
+  }
+  /**
+   * 사진을 크게 보여 줍니다. 위로 밀면 다음 사진, 아래로 밀면 이전 사진이 나옵니다.
+   * 폰에 원본이 있으면 바로, 이미 올린 사진이면 멈춘 사진만 드라이브에서 불러옵니다.
+   */
+  function showPhoto(photo, list) {
+    var view = $('photoList'), made = [], timer = 0;
+    var slides = list.map(function (item) {
+      var slide = el('div', 'slide'), img = el('img'), note = el('p');
+      img.alt = '선택한 사진';
+      note.setAttribute('role', 'status');
+      slide.append(img, note);
+      return { box: slide, img: img, note: note, photo: item, state: '' };
+    });
+    function show(slide, blob) {
+      var url = URL.createObjectURL(blob);
+      made.push(url);
+      slide.img.src = url;
     }
+    async function load(slide) {
+      if (slide.state) return;
+      slide.state = 'loading';
+      if (slide.photo.original) { show(slide, slide.photo.original); return; }
+      slide.note.textContent = '원본을 불러오는 중입니다.';
+      try {
+        var blob = toBlob(await server('getPhotoData', slide.photo.id, false));
+        if (!slide.box.isConnected) return;
+        show(slide, blob);
+        slide.note.textContent = '';
+      } catch (e) {
+        slide.state = '';
+        slide.note.textContent = '원본을 불러오지 못했습니다. ' + message(e);
+      }
+    }
+    var watcher = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        var at = slides.findIndex(function (s) { return s.box === entry.target; });
+        $('photoCount').textContent = (at + 1) + ' / ' + slides.length;
+        clearTimeout(timer);
+        timer = setTimeout(function () { load(slides[at]); }, 200); // 빠르게 넘기는 사진은 불러오지 않습니다.
+      });
+    }, { root: view, threshold: 0.6 });
     $('photoDialog').onclose = function () {
-      closed = true;
-      if (url) URL.revokeObjectURL(url);
-      $('photoFull').removeAttribute('src');
+      watcher.disconnect();
+      clearTimeout(timer);
+      made.forEach(function (url) { URL.revokeObjectURL(url); });
+      view.replaceChildren();
     };
-    $('photoNote').textContent = '';
+    slides.forEach(function (slide) { if (slide.photo.thumb) show(slide, slide.photo.thumb); });
+    view.replaceChildren.apply(view, slides.map(function (s) { return s.box; }));
+    $('photoCount').hidden = $('photoHint').hidden = slides.length < 2;
     $('photoDialog').showModal();
-    if (photo.original) { show(photo.original); return; }
-    if (photo.thumb) show(photo.thumb);
-    $('photoNote').textContent = '원본을 불러오는 중입니다.';
-    var note = '';
-    try { show(toBlob(await server('getPhotoData', photo.id, false))); }
-    catch (e) { note = '원본을 불러오지 못했습니다. ' + message(e); }
-    if (!closed) $('photoNote').textContent = note;
+    view.scrollTop = slides[Math.max(0, list.indexOf(photo))].box.offsetTop;
+    view.focus();
+    slides.forEach(function (slide) { watcher.observe(slide.box); });
   }
   function ask(text, yes) {
     return new Promise(function (resolve) {
@@ -470,6 +516,7 @@ textarea{min-height:88px;resize:vertical}
           { id: photo.id, recordId: photo.recordId, name: photo.name, type: photo.original.type, size: photo.size },
           await toBase64(photo.original), photo.thumb ? await toBase64(photo.thumb) : ''));
         if (result.noRecord) { noRecord++; continue; }
+        changeData(function (saved) { putRow(saved.photos, result.saved); });
         await markUploaded(photo.id, result.saved);
         upload.done++;
       }
@@ -536,7 +583,153 @@ textarea{min-height:88px;resize:vertical}
   }
   if (navigator.connection) navigator.connection.addEventListener('change', function () { startUpload(false); });
   window.addEventListener('online', function () { startUpload(false); });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) startUpload(false); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) return;
+    startUpload(false);
+    checkServer(false);
+  });
+
+  /* ---------- 폰에 저장한 목록과 서버 변경 확인 ---------- */
+  var DATA_KEY = 'travel-maker-data';
+  var CHECK_GAP = 30 * 1000;   // 화면을 옮길 때마다 서버를 부르지 않도록 두는 간격
+  var data = null;             // { trips, records, photos, news, checkedAt }
+  var sync = { running: false, version: 0, at: 0, result: '', error: '', render: false };
+
+  /** 로그인 저장을 켰으면 계속, 아니면 앱을 닫을 때까지만 보관합니다. */
+  function dataStorage() { return savedLogin().local.session ? localStorage : sessionStorage; }
+  function readData() {
+    try {
+      var saved = JSON.parse(dataStorage().getItem(DATA_KEY));
+      return saved && saved.trips && saved.records && saved.photos ? saved : null;
+    } catch (e) { return null; }
+  }
+  function writeData() {
+    try { dataStorage().setItem(DATA_KEY, JSON.stringify(data)); }
+    catch (e) { try { dataStorage().removeItem(DATA_KEY); } catch (ignored) { /* 저장할 수 없으면 매번 서버에서 받습니다. */ } }
+  }
+  function clearData() {
+    data = null;
+    sync.version++;
+    sync.at = 0;
+    sync.result = sync.error = '';
+    try { localStorage.removeItem(DATA_KEY); sessionStorage.removeItem(DATA_KEY); } catch (e) { /* 저장된 것이 없습니다. */ }
+  }
+  /** 이 폰에서 저장하거나 지운 내용을 폰의 목록에도 바로 반영합니다. */
+  function changeData(work) {
+    sync.version++;
+    if (!data) return;
+    work(data);
+    trips = data.trips;
+    writeData();
+  }
+  function putRow(list, row) {
+    var at = list.findIndex(function (item) { return item.id === row.id; });
+    if (at === -1) list.push(row); else list[at] = row;
+  }
+  function dropRows(list, matches) { return list.filter(function (row) { return !matches(row); }); }
+
+  /** 서버에서 받은 내용을 폰의 목록과 비교해 여행마다 무엇이 바뀌었는지 셉니다. */
+  function receive(fresh) {
+    var news = (data && data.news) || {}, first = !data, changed = first, gone = [];
+    function compare(name, onChange) {
+      var before = new Map(data[name].map(function (row) { return [row.id, row]; }));
+      fresh[name].forEach(function (row) {
+        var old = before.get(row.id);
+        before.delete(row.id);
+        if (!old) onChange('added', row);
+        else if (JSON.stringify(old) !== JSON.stringify(row)) onChange('edited', row);
+      });
+      before.forEach(function (row) { onChange('deleted', row); });
+    }
+    function count(tripId, key) {
+      changed = true;
+      news[tripId] = news[tripId] || {};
+      news[tripId][key] = (news[tripId][key] || 0) + 1;
+    }
+    if (data) {
+      compare('trips', function (kind, row) {
+        count(row.id, 'trip-' + kind);
+        if (kind === 'deleted') gone.push(row.title);
+      });
+      compare('records', function (kind, row) { count(row.tripId, 'record-' + kind); });
+      compare('photos', function (kind, row) { if (kind !== 'edited') count(row.tripId, 'photo-' + kind); });
+    }
+    Object.keys(news).forEach(function (id) {
+      if (!fresh.trips.some(function (t) { return t.id === id; })) delete news[id];
+    });
+    data = { trips: fresh.trips, records: fresh.records, photos: fresh.photos, news: news, checkedAt: Date.now() };
+    trips = data.trips;
+    sync.at = data.checkedAt;
+    writeData();
+    sync.result = first ? '모든 여행 목록을 폰에 저장했습니다.' : changed ? '서버에서 새 내용을 받았습니다.' : '서버에 바뀐 내용이 없습니다.';
+    if (gone.length) sync.result += ' 삭제된 여행: ' + gone.join(', ');
+    return changed;
+  }
+  function newsText(tripId) {
+    var news = data.news[tripId];
+    if (!news) return '';
+    if (news['trip-added']) return '새 여행';
+    return [['trip-edited', '여행 정보 수정'], ['record-added', '새 기록'], ['record-edited', '고친 기록'], ['record-deleted', '지운 기록'],
+      ['photo-added', '새 사진'], ['photo-deleted', '지운 사진']].filter(function (item) { return news[item[0]]; }).map(function (item) {
+      return item[1] + (item[0] === 'trip-edited' ? '' : ' ' + news[item[0]]);
+    }).join(' · ');
+  }
+
+  async function checkServer(force) {
+    if (sync.running || !session || session.mustChange) return;
+    if (!force && data && !sync.error && Date.now() - sync.at < CHECK_GAP) { showSync(); return; }
+    var user = session, changed = false;
+    sync.running = true;
+    sync.error = '';
+    showSync();
+    try {
+      var fresh, version;
+      // 확인하는 사이에 이 폰에서 저장한 것이 있으면, 그 내용까지 들어 있도록 다시 받습니다.
+      do {
+        version = sync.version;
+        fresh = await server('getAllData');
+      } while (session === user && version !== sync.version);
+      if (session === user) changed = receive(fresh);
+    } catch (e) { sync.error = message(e); }
+    sync.running = false;
+    if (session !== user) { if (session) checkServer(false); return; }
+    if (changed) renderLatest();
+    else if (!data) showLoadError(new Error(sync.error), openHome);
+    else showSync();
+  }
+  function isWriting() {
+    return ['photoDialog', 'recordDialog', 'tripDialog', 'accountDialog', 'askDialog'].some(function (id) { return $(id).open; });
+  }
+  /** 새로 받은 내용으로 화면을 바꿉니다. 입력하거나 사진을 보는 중이면 닫은 다음에 바꿉니다. */
+  function renderLatest() {
+    if (!session || !data) return;
+    sync.render = isWriting();
+    if (sync.render) return;
+    var current = trip && trips.find(function (t) { return t.id === trip.id; });
+    if (current) openTrip(current);
+    else { viewToken++; trip = null; renderHome(); }
+  }
+  ['photoDialog', 'recordDialog', 'tripDialog', 'accountDialog', 'askDialog'].forEach(function (id) {
+    $(id).addEventListener('close', function () { if (sync.render) renderLatest(); });
+  });
+  function syncLine() {
+    var line = el('div', 'sync');
+    line.id = 'syncLine';
+    line.setAttribute('role', 'status');
+    return line;
+  }
+  function showSync() {
+    var line = $('syncLine');
+    if (!line || !data) return;
+    if (sync.running) { line.textContent = '폰에 저장된 내용입니다. 서버에 바뀐 내용이 있는지 확인하고 있습니다.'; return; }
+    var time = new Date(data.checkedAt).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    var text = sync.error
+      ? '서버를 확인하지 못해 ' + time + '에 받은 내용을 보여 드립니다. ' + sync.error
+      : sync.result + ' (' + time + ' 확인)';
+    var again = el('button', 'plain', '다시 확인');
+    again.onclick = function () { checkServer(true); };
+    line.replaceChildren(el('span', '', text), again);
+  }
 
   /* ---------- 폰의 뒤로 가기 ---------- */
   function push(state) { history.pushState(state, ''); }
@@ -562,6 +755,7 @@ textarea{min-height:88px;resize:vertical}
   var LOGIN_KEY = 'travel-maker-login';
   /** 비밀번호 대신, 서버가 내준 로그인 표시만 폰에 저장합니다. */
   function saveSession(next, remember) {
+    if (!next) clearData();
     session = next;
     try {
       var name = next ? next.name : readLogin(localStorage).name;
@@ -644,6 +838,8 @@ textarea{min-height:88px;resize:vertical}
   }
   /** 로그인한 뒤 첫 화면으로 갑니다. 임시 비밀번호이면 새 비밀번호부터 정합니다. */
   function enter() {
+    data = readData();
+    if (data) trips = data.trips;
     if (!session.mustChange) { openHome(); return; }
     viewToken++;
     $('addButton').hidden = true;
@@ -733,17 +929,16 @@ textarea{min-height:88px;resize:vertical}
   }
 
   /* ---------- 여행 목록 ---------- */
-  async function openHome() {
-    var token = ++viewToken;
+  /** 폰에 저장된 목록을 바로 보여 주고, 뒤에서 서버에 바뀐 내용이 있는지 확인합니다. */
+  function openHome() {
+    viewToken++;
     trip = null;
-    $('addButton').hidden = true;
-    $('main').replaceChildren(el('p', 'empty', '여행을 불러오는 중입니다.'));
-    try {
-      var loaded = await server('getTrips');
-      if (token !== viewToken) return;
-      trips = loaded;
-      renderHome();
-    } catch (e) { if (token === viewToken) showLoadError(e, openHome); }
+    if (data) renderHome();
+    else {
+      $('addButton').hidden = true;
+      $('main').replaceChildren(el('p', 'empty', '여행을 불러오는 중입니다.'));
+    }
+    checkServer(false);
   }
   function renderHome() {
     var main = $('main');
@@ -753,13 +948,15 @@ textarea{min-height:88px;resize:vertical}
     mine.onclick = openAccount;
     account.append(el('h1', '', '여행 기록'), mine);
     main.replaceChildren(account);
-    main.append(uploadBox());
+    main.append(uploadBox(), syncLine());
     refreshUpload();
+    showSync();
     startUpload(false);
     if (!trips.length) main.append(el('p', 'empty', '아직 여행이 없습니다. 아래 버튼으로 첫 여행을 만들어 주세요.'));
     trips.slice().sort(function (a, b) { return b.startDate.localeCompare(a.startDate); }).forEach(function (item) {
       var card = el('button', 'card');
       card.append(el('strong', '', item.title), el('span', 'sub', dateText(item.startDate) + ' ~ ' + dateText(item.endDate)));
+      if (newsText(item.id)) card.append(el('span', 'news', newsText(item.id)));
       card.onclick = function () { push({ view: 'trip', tripId: item.id }); openTrip(item); };
       main.append(card);
     });
@@ -795,8 +992,8 @@ textarea{min-height:88px;resize:vertical}
         id: form.dataset.id, title: f.title.value.trim(), startDate: f.startDate.value, endDate: f.endDate.value,
         companions: f.companions.value.trim(), transport: f.transport.value.trim()
       });
+      changeData(function (all) { putRow(all.trips, saved); });
       $('tripDialog').close();
-      trips = trips.filter(function (t) { return t.id !== saved.id; }).concat(saved);
       openTrip(saved);
     });
   };
@@ -805,6 +1002,13 @@ textarea{min-height:88px;resize:vertical}
     if (!(await ask('"' + item.title + '"의 모든 기록과 사진을 삭제할까요? 기록과 폰에서 대기 중인 사진은 되돌릴 수 없고, 서버에 저장된 사진은 구글 드라이브 휴지통으로 옮깁니다.', '삭제'))) return;
     run($('tripForm'), async function () {
       await server('deleteTrip', item.id);
+      changeData(function (all) {
+        all.trips = dropRows(all.trips, function (row) { return row.id === item.id; });
+        all.records = dropRows(all.records, function (row) { return row.tripId === item.id; });
+        all.photos = dropRows(all.photos, function (row) { return row.tripId === item.id; });
+        delete all.news[item.id];
+      });
+      trip = null;
       $('tripDialog').close();
       var list = await tripPhotos(item.id);
       await removePhotos(list.map(function (p) { return p.id; }));
@@ -816,19 +1020,16 @@ textarea{min-height:88px;resize:vertical}
   async function openTrip(item) {
     var token = ++viewToken;
     trip = item;
-    $('addButton').hidden = true;
-    $('main').replaceChildren(el('p', 'empty', '기록을 불러오는 중입니다.'));
-    try {
-      // 폰의 사진을 먼저 읽어야, 그 사이에 올라간 사진도 서버 목록에서 빠지지 않습니다.
-      var local = await tripPhotos(item.id).catch(function () { return []; });
-      var loaded = await Promise.all([server('getRecords', item.id), server('getPhotos', item.id)]);
-      if (token !== viewToken) return;
-      records = loaded[0];
-      photos = mergePhotos(local, loaded[1]);
-      renderTrip();
-      startUpload(false);
-      loadThumbs(token);
-    } catch (e) { if (token === viewToken) showLoadError(e, function () { openTrip(item); }); }
+    // 폰의 사진을 먼저 읽어야, 그 사이에 올라간 사진도 목록에서 빠지지 않습니다.
+    var local = await tripPhotos(item.id).catch(function () { return []; });
+    if (token !== viewToken || !data) return;
+    var ofTrip = function (row) { return row.tripId === item.id; };
+    records = data.records.filter(ofTrip);
+    photos = mergePhotos(local, data.photos.filter(ofTrip));
+    renderTrip();
+    startUpload(false);
+    loadThumbs(token);
+    checkServer(false);
   }
   /** 폰에 있는 사진과 서버에 있는 사진을 합칩니다. 다른 기기에서 지운 사진은 폰에서도 뺍니다. */
   function mergePhotos(local, saved) {
@@ -875,7 +1076,13 @@ textarea{min-height:88px;resize:vertical}
     if (costByKind()) info.append(el('dt', '', '종류별'), el('dd', '', costByKind()));
     main.replaceChildren(bar, el('h1', '', trip.title),
       el('p', 'sub', dateText(trip.startDate) + ' ~ ' + dateText(trip.endDate)), info,
-      uploadBox());
+      uploadBox(), syncLine());
+    if (newsText(trip.id)) {
+      main.append(el('p', 'news', '서버에서 새로 받음: ' + newsText(trip.id)));
+      delete data.news[trip.id];
+      writeData();
+    }
+    showSync();
     var summary = el('dd');
     summary.id = 'tripPhotos';
     info.append(el('dt', '', '사진'), summary);
@@ -1054,14 +1261,18 @@ textarea{min-height:88px;resize:vertical}
         if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
       }
       var spot = route ? null : editing.spot;
-      await server('saveRecord', {
+      var saved = await server('saveRecord', {
         id: editing.id, tripId: trip.id, date: f.date.value, time: f.time.value, type: editing.kind,
         title: f.title.value.trim(), fromPlace: route ? f.fromPlace.value.trim() : '', toPlace: route ? f.toPlace.value.trim() : '',
         place: route ? '' : f.place.value.trim() || (spot ? spot.address || '현재위치' : ''), memo: f.memo.value.trim(), cost: cost,
         lat: spot ? spot.lat : '', lng: spot ? spot.lng : '', address: spot ? spot.address : ''
       });
+      changeData(function (all) { putRow(all.records, saved); });
       if (editing.removed.length) {
         await server('deletePhotos', editing.removed);
+        changeData(function (all) {
+          all.photos = dropRows(all.photos, function (row) { return editing.removed.indexOf(row.id) !== -1; });
+        });
         await removePhotos(editing.removed);
       }
       $('recordDialog').close();
@@ -1072,6 +1283,10 @@ textarea{min-height:88px;resize:vertical}
     if (!(await ask('이 기록과 사진을 삭제할까요? 기록과 폰에서 대기 중인 사진은 되돌릴 수 없고, 서버에 저장된 사진은 구글 드라이브 휴지통으로 옮깁니다.', '삭제'))) return;
     run($('recordForm'), async function () {
       await server('deleteRecord', editing.id);
+      changeData(function (all) {
+        all.records = dropRows(all.records, function (row) { return row.id === editing.id; });
+        all.photos = dropRows(all.photos, function (row) { return row.recordId === editing.id; });
+      });
       await removePhotos(photos.filter(function (p) { return p.recordId === editing.id; }).map(function (p) { return p.id; }));
       $('recordDialog').close();
       openTrip(trip);
